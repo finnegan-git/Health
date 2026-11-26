@@ -1,0 +1,717 @@
+<title>Sleep Ledger</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@500;600&display=swap">
+<style>
+/* Layout: a single column ledger. Summary tiles first, then one chart per question, then the table of nights. */
+:root {
+  --bg: #f6f6f9;        /* page plane, cool-biased */
+  --surface: #ffffff;   /* cards and chart surfaces */
+  --fg: #171822;
+  --muted: #646678;
+  --hair: #e4e5ec;      /* gridlines */
+  --axis: #c3c5d0;
+  --accent: #3b3f8f;    /* deep indigo: controls, emphasis */
+  --accent-ink: #ffffff;
+  --deep: #1757ac;      /* stage series, fixed order */
+  --light: #84b9f3;
+  --rem: #6a4ce2;
+  --wake: #f2a600;
+  --good: #0aac23;
+  --warn: #fbb315;
+  --bad: #dc3c3d;
+  --good-ink: #006c10;
+  --bad-ink: #b42a2b;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: "Sora", "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d0e14; --surface: #181a23; --fg: #ececf2; --muted: #9a9cb0;
+    --hair: #2a2c38; --axis: #45485a; --accent: #8e93ef; --accent-ink: #0d0e14;
+    --deep: #338ced; --light: #9dc8f7; --rem: #9887ef; --wake: #d28e05;
+    --good: #0aac23; --warn: #fbb315; --bad: #dc3c3d; --good-ink: #53c556; --bad-ink: #eb6263;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d0e14; --surface: #181a23; --fg: #ececf2; --muted: #9a9cb0;
+  --hair: #2a2c38; --axis: #45485a; --accent: #8e93ef; --accent-ink: #0d0e14;
+  --deep: #338ced; --light: #9dc8f7; --rem: #9887ef; --wake: #d28e05;
+  --good: #0aac23; --warn: #fbb315; --bad: #dc3c3d; --good-ink: #53c556; --bad-ink: #eb6263;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.5; margin: 0; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 20px; }
+h1, h2, h3 { font-family: var(--font-head); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h1 { font-size: 22px; font-weight: 600; }
+h2 { font-size: 15px; font-weight: 600; }
+p { margin: 0; }
+a { color: var(--accent); }
+button, .btn { font: inherit; font-weight: 500; border-radius: 8px; border: 1px solid var(--axis); background: var(--surface); color: var(--fg); padding: 7px 12px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+button:hover, .btn:hover { border-color: var(--accent); }
+button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary, .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+input[type=text] { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--axis); background: var(--surface); color: var(--fg); width: 100%; min-width: 0; }
+code, .mono { font-family: var(--font-mono); font-size: 12.5px; }
+.card { background: var(--surface); border: 1px solid var(--hair); border-radius: var(--radius); padding: 16px; min-width: 0; }
+
+/* Header */
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.head .status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid var(--hair); background: var(--surface); color: var(--fg); }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--axis); }
+.chip.on .dot { background: var(--good); }
+.chip.off .dot { background: var(--bad); }
+.chip.busy .dot { background: var(--warn); }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Connect panel */
+.steps { display: grid; gap: 14px; counter-reset: step; }
+.step { display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: start; }
+.step::before { counter-increment: step; content: counter(step); width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 600; font-size: 13px; font-family: var(--font-head); }
+.step .body { display: grid; gap: 8px; min-width: 0; }
+.step h3 { font-size: 14px; font-weight: 600; }
+.step p { color: var(--muted); max-width: 65ch; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.row input[type=text] { flex: 1 1 240px; }
+.copybox { display: flex; gap: 8px; align-items: center; background: var(--bg); border: 1px solid var(--hair); border-radius: 8px; padding: 6px 6px 6px 10px; min-width: 0; }
+.copybox code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+.note { font-size: 13px; color: var(--muted); }
+.msg { font-size: 13px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--hair); background: var(--bg); }
+.msg.err { border-color: var(--bad); }
+.msg.ok { border-color: var(--good); }
+details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+
+/* Range filters */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 6px 12px; background: var(--surface); }
+.seg button + button { border-left: 1px solid var(--axis); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+
+/* Stat tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.tile { display: grid; gap: 2px; }
+.tile .label { font-size: 12px; color: var(--muted); }
+.tile .value { font-family: var(--font-head); font-size: 26px; font-weight: 600; line-height: 1.15; }
+.tile.hero .value { font-size: 48px; }
+.tile .delta { font-size: 12px; color: var(--muted); }
+.tile .delta.up { color: var(--good-ink); }
+.tile .delta.down { color: var(--bad-ink); }
+.tile .unit { font-size: 15px; color: var(--muted); font-weight: 500; margin-left: 2px; }
+
+/* Charts */
+.chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.chart-head .sub { color: var(--muted); font-size: 13px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.legend i.line { height: 2px; width: 14px; border-radius: 1px; }
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; font-family: var(--font-body); }
+svg.chart text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+svg.chart .grid { stroke: var(--hair); stroke-width: 1; }
+svg.chart .base { stroke: var(--axis); stroke-width: 1; }
+svg.chart .hit { fill: transparent; }
+svg.chart .hit:hover { fill: var(--fg); fill-opacity: .06; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.seg-bar { display: flex; height: 28px; gap: 2px; border-radius: 6px; overflow: hidden; margin-top: 10px; }
+.seg-bar div { display: flex; align-items: center; padding-left: 8px; color: #fff; font-size: 12px; font-weight: 500; min-width: 0; overflow: hidden; white-space: nowrap; border-radius: 4px; }
+.seg-bar div.wake { color: #0b0b0b; }
+#tip { position: fixed; z-index: 20; pointer-events: none; background: var(--fg); color: var(--bg); padding: 6px 9px; border-radius: 6px; font-size: 12px; line-height: 1.4; max-width: 240px; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+#tip b { font-weight: 600; }
+
+/* Table */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 13px; }
+th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--hair); white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; position: sticky; top: 0; background: var(--surface); }
+th:first-child, td:first-child { text-align: left; }
+.empty { color: var(--muted); padding: 24px 0; text-align: center; }
+.stagebar { display: inline-flex; width: 90px; height: 8px; gap: 1px; border-radius: 4px; overflow: hidden; vertical-align: middle; }
+.stagebar i { display: block; height: 100%; }
+@media (prefers-reduced-motion: no-preference) { .chip .dot { transition: background .3s; } }
+@media (max-width: 480px) { .tile.hero .value { font-size: 40px; } .tile .value { font-size: 22px; } }
+</style>
+
+<div class="wrap">
+  <header class="head">
+    <div>
+      <h1>Sleep Ledger</h1>
+      <div class="status">
+        <span id="connChip" class="chip off"><span class="dot"></span><span id="connText">Not connected</span></span>
+        <span id="syncText">No data yet</span>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="syncBtn" class="primary" disabled>Sync now</button>
+      <button id="exportBtn" disabled>Export CSV</button>
+      <button id="settingsBtn">Connection</button>
+    </div>
+  </header>
+
+  <section id="connect" class="card">
+    <div style="display:grid;gap:14px">
+      <div>
+        <h2>Connect your Fitbit</h2>
+        <p class="note" style="max-width:70ch;margin-top:4px">This page talks to Fitbit directly from your browser. Nothing goes through a server, and your Fitbit tokens stay in this browser only. Each night's summary is saved to this page's private database so it can be charted here and analyzed later.</p>
+      </div>
+      <div id="connMsg" class="msg" hidden></div>
+      <div class="steps">
+        <div class="step"><div class="body">
+          <h3>Register a personal Fitbit app (once)</h3>
+          <p>Open <a href="https://dev.fitbit.com/apps/new" target="_blank" rel="noopener">dev.fitbit.com/apps/new</a> and sign in with your Fitbit or Google account. Fill in any name and description. Set <b>OAuth 2.0 Application Type</b> to <b>Personal</b>, <b>Default Access Type</b> to <b>Read Only</b>, and paste this page's address as the <b>Redirect URL</b>. Website, Organization and Privacy Policy fields can point at the same address.</p>
+          <div class="copybox"><code id="redirectUri">loading…</code><button id="copyRedirect">Copy</button></div>
+        </div></div>
+        <div class="step"><div class="body">
+          <h3>Paste the OAuth 2.0 Client ID</h3>
+          <p>It's the short code shown on your new app's page (six characters, like <code>23ABCD</code>). The Client Secret is never needed.</p>
+          <div class="row"><input type="text" id="clientId" placeholder="Client ID" autocomplete="off" spellcheck="false"><button id="saveClient">Save</button></div>
+        </div></div>
+        <div class="step"><div class="body">
+          <h3>Authorize with Fitbit</h3>
+          <p>This opens Fitbit in a new tab. Allow access to sleep data. Fitbit then sends you back to this page's address with a code in the address bar.</p>
+          <div class="row"><a id="authLink" class="btn primary" href="#" target="_blank" rel="noopener" aria-disabled="true">Authorize with Fitbit</a></div>
+        </div></div>
+        <div class="step"><div class="body">
+          <h3>Paste the address Fitbit sent you to</h3>
+          <p>Copy the full address from the new tab (it contains <code>?code=…</code>), paste it here and connect. The first sync loads the past year of nights.</p>
+          <div class="row"><input type="text" id="codeInput" placeholder="https://claude.ai/artifact/…?code=…" autocomplete="off" spellcheck="false"><button id="connectBtn" class="primary">Connect</button></div>
+        </div></div>
+      </div>
+      <details><summary>Disconnect or reset</summary>
+        <div class="row" style="margin-top:8px"><button id="disconnectBtn">Forget Fitbit tokens</button><button id="clearCacheBtn">Clear local cache</button></div>
+        <p class="note" style="margin-top:8px">Forgetting tokens keeps the nights already saved. You can also revoke this app at any time from your Fitbit account's connected apps.</p>
+      </details>
+    </div>
+  </section>
+
+  <section id="dash" hidden style="display:grid;gap:20px">
+    <div class="filters">
+      <div class="seg" id="rangeSeg" role="group" aria-label="Date range">
+        <button data-range="7" aria-pressed="true">7 nights</button>
+        <button data-range="30" aria-pressed="false">30</button>
+        <button data-range="90" aria-pressed="false">90</button>
+        <button data-range="365" aria-pressed="false">Year</button>
+        <button data-range="0" aria-pressed="false">All</button>
+      </div>
+      <span id="rangeNote" class="note"></span>
+    </div>
+
+    <section class="card">
+      <div class="tiles" id="tiles"></div>
+    </section>
+
+    <section class="card">
+      <div class="chart-head"><div><h2>Time asleep per night</h2><div class="sub">Hours asleep, with the 7-night average</div></div>
+        <div class="legend"><span><i style="background:var(--deep)"></i>Night</span><span><i class="line" style="background:var(--fg)"></i>7-night average</span></div></div>
+      <div id="chartAsleep"></div>
+    </section>
+
+    <div class="grid2">
+      <section class="card">
+        <div class="chart-head"><div><h2>Sleep window</h2><div class="sub">When you were in bed, by clock time</div></div></div>
+        <div id="chartWindow"></div>
+      </section>
+      <section class="card">
+        <div class="chart-head"><div><h2>Stages</h2><div class="sub" id="stagesSub">Share of time in bed</div></div>
+          <div class="legend"><span><i style="background:var(--deep)"></i>Deep</span><span><i style="background:var(--light)"></i>Light</span><span><i style="background:var(--rem)"></i>REM</span><span><i style="background:var(--wake)"></i>Awake</span></div></div>
+        <div id="segBar" class="seg-bar"></div>
+        <div id="chartStages" style="margin-top:14px"></div>
+      </section>
+    </div>
+
+    <div class="grid2">
+      <section class="card">
+        <div class="chart-head"><div><h2>By weekday</h2><div class="sub">Average hours asleep per night of the week</div></div></div>
+        <div id="chartWeekday"></div>
+      </section>
+      <section class="card">
+        <div class="chart-head"><div><h2>Efficiency</h2><div class="sub">Minutes asleep as a share of time in bed</div></div></div>
+        <div id="chartEff"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="chart-head"><div><h2>Nights</h2><div class="sub" id="tableSub"></div></div></div>
+      <div class="tablewrap"><table id="nightsTable"></table></div>
+    </section>
+  </section>
+
+  <p class="note">Fitbit does not expose its Sleep Score through the public API, so this page shows the underlying measures instead. Stage minutes come from Fitbit's own detection and are estimates.</p>
+</div>
+<div id="tip" hidden></div>
+
+<script>
+(() => {
+'use strict';
+// ---------- constants ----------
+const REDIRECT_URI = 'https://claude.ai/artifact/5JybuWWuFDPnRjhVJFwmhj';
+const AUTH_URL = 'https://www.fitbit.com/oauth2/authorize';
+const TOKEN_URL = 'https://api.fitbit.com/oauth2/token';
+const API = 'https://api.fitbit.com';
+const SCOPES = 'sleep profile';
+const LS = { client: 'sl.clientId', tokens: 'sl.tokens', verifier: 'sl.pkce', nights: 'sl.nights', sync: 'sl.lastSync', range: 'sl.range' };
+const $ = (s) => document.querySelector(s);
+
+// ---------- storage helpers ----------
+const store = {
+  get(k, d = null) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+
+// ---------- state ----------
+let nights = store.get(LS.nights, {});   // dateOfSleep -> night record
+let range = store.get(LS.range, 7);
+let db = null, downloads = null, syncing = false;
+
+// ---------- utils ----------
+const pad = (n) => String(n).padStart(2, '0');
+const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const addDays = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return isoDate(d); };
+const todayStr = () => isoDate(new Date());
+const parseLocal = (s) => new Date(s.replace(/Z$|[+-]\d\d:\d\d$/, '')); // Fitbit gives local wall-clock time
+const hm = (mins) => { const h = Math.floor(mins / 60), m = Math.round(mins % 60); return `${h}h ${pad(m)}m`; };
+const hrs = (mins, dp = 1) => (mins / 60).toFixed(dp);
+const clock = (minOfDay) => { let m = ((minOfDay % 1440) + 1440) % 1440; const h = Math.floor(m / 60); const ap = h >= 12 ? 'pm' : 'am'; const hh = h % 12 === 0 ? 12 : h % 12; return `${hh}:${pad(Math.round(m % 60))} ${ap}`; };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const mean = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
+const sd = (a) => { if (a.length < 2) return NaN; const m = mean(a); return Math.sqrt(mean(a.map((x) => (x - m) ** 2))); };
+const fmtDate = (s) => { const d = new Date(s + 'T12:00:00'); return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); };
+const shortDate = (s) => { const d = new Date(s + 'T12:00:00'); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+// minutes since 18:00 of the previous evening, so bedtimes around midnight average sensibly
+const sinceSix = (date) => { const m = date.getHours() * 60 + date.getMinutes(); return m >= 18 * 60 ? m - 18 * 60 : m + 6 * 60; };
+
+function setMsg(text, kind) {
+  const el = $('#connMsg');
+  if (!text) { el.hidden = true; return; }
+  el.hidden = false; el.textContent = text; el.className = 'msg' + (kind ? ' ' + kind : '');
+}
+function setChip(state, text) { const c = $('#connChip'); c.className = 'chip ' + state; $('#connText').textContent = text; }
+
+// ---------- PKCE ----------
+function randomString(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a, (b) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'[b % 66]).join(''); }
+async function sha256b64url(s) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function buildAuthLink() {
+  const client = store.get(LS.client, '');
+  const a = $('#authLink');
+  if (!client) { a.setAttribute('aria-disabled', 'true'); a.href = '#'; return; }
+  let verifier = store.get(LS.verifier);
+  if (!verifier) { verifier = randomString(96); store.set(LS.verifier, verifier); }
+  const challenge = await sha256b64url(verifier);
+  const q = new URLSearchParams({ client_id: client, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', scope: SCOPES, redirect_uri: REDIRECT_URI, prompt: 'login consent' });
+  a.href = `${AUTH_URL}?${q}`;
+  a.removeAttribute('aria-disabled');
+}
+
+// ---------- tokens ----------
+function tokens() { return store.get(LS.tokens); }
+async function tokenRequest(params) {
+  const client = store.get(LS.client, '');
+  const body = new URLSearchParams({ client_id: client, ...params });
+  const r = await fetch(TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = j.errors && j.errors[0]; throw new Error(e ? `${e.errorType}: ${e.message}` : `Fitbit token request failed (${r.status})`); }
+  const t = { access_token: j.access_token, refresh_token: j.refresh_token, user_id: j.user_id, expires_at: Date.now() + (j.expires_in - 60) * 1000, scope: j.scope };
+  store.set(LS.tokens, t);
+  return t;
+}
+async function exchangeCode(code) {
+  const verifier = store.get(LS.verifier);
+  if (!verifier) throw new Error('The authorization link was not generated in this browser. Click "Authorize with Fitbit" again, then paste the new address.');
+  const t = await tokenRequest({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: REDIRECT_URI });
+  store.del(LS.verifier);
+  return t;
+}
+async function accessToken() {
+  let t = tokens();
+  if (!t) throw new Error('Not connected');
+  if (Date.now() > t.expires_at) t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: t.refresh_token });
+  return t.access_token;
+}
+async function api(path) {
+  const tok = await accessToken();
+  let r = await fetch(API + path, { headers: { Authorization: 'Bearer ' + tok } });
+  if (r.status === 401) { const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: tokens().refresh_token }); r = await fetch(API + path, { headers: { Authorization: 'Bearer ' + t.access_token } }); }
+  if (r.status === 429) throw new Error('Fitbit rate limit reached (150 requests per hour). Try again in a while.');
+  if (!r.ok) throw new Error(`Fitbit API error ${r.status} on ${path}`);
+  return r.json();
+}
+
+// ---------- sleep data ----------
+function summarize(logs) {
+  // group Fitbit sleep logs by dateOfSleep into one night record
+  const byDate = {};
+  for (const l of logs) (byDate[l.dateOfSleep] ||= []).push(l);
+  const out = {};
+  for (const [date, arr] of Object.entries(byDate)) {
+    const main = arr.find((l) => l.isMainSleep) || arr.slice().sort((a, b) => b.duration - a.duration)[0];
+    const naps = arr.filter((l) => l !== main);
+    const sum = (main.levels && main.levels.summary) || {};
+    const stages = main.type === 'stages';
+    const start = parseLocal(main.startTime), end = parseLocal(main.endTime);
+    out[date] = {
+      date,
+      start: main.startTime, end: main.endTime,
+      bedMin: sinceSix(start), wakeMin: sinceSix(end),
+      asleepMin: main.minutesAsleep, inBedMin: main.timeInBed, awakeMin: main.minutesAwake,
+      toSleepMin: main.minutesToFallAsleep || 0, afterWakeMin: main.minutesAfterWakeup || 0,
+      efficiency: main.efficiency,
+      type: main.type,
+      deepMin: stages ? (sum.deep?.minutes ?? 0) : null,
+      lightMin: stages ? (sum.light?.minutes ?? 0) : null,
+      remMin: stages ? (sum.rem?.minutes ?? 0) : null,
+      wakeStageMin: stages ? (sum.wake?.minutes ?? 0) : (sum.awake?.minutes ?? null),
+      restlessMin: stages ? null : (sum.restless?.minutes ?? null),
+      napCount: naps.length, napMin: naps.reduce((s, n) => s + n.minutesAsleep, 0),
+      logIds: arr.map((l) => l.logId),
+      syncedAt: new Date().toISOString(),
+    };
+  }
+  return out;
+}
+async function fetchRange(start, end) {
+  // Fitbit allows at most 100 days per request
+  let logs = [], s = start;
+  while (s <= end) {
+    const e = addDays(s, 99) < end ? addDays(s, 99) : end;
+    const j = await api(`/1.2/user/-/sleep/date/${s}/${e}.json`);
+    logs = logs.concat(j.sleep || []);
+    s = addDays(e, 1);
+  }
+  return logs;
+}
+function nightChanged(a, b) {
+  if (!a) return true;
+  return ['asleepMin', 'inBedMin', 'efficiency', 'deepMin', 'lightMin', 'remMin', 'wakeStageMin', 'napCount', 'start', 'end'].some((k) => a[k] !== b[k]);
+}
+async function persist(changed) {
+  store.set(LS.nights, nights);
+  if (!db) return;
+  const keys = Object.keys(changed);
+  let i = 0;
+  const worker = async () => { while (i < keys.length) { const k = keys[i++]; try { await db.collection('nights').doc(k).set(changed[k]); } catch (e) { console.warn('db write failed', k, e); } } };
+  await Promise.all([worker(), worker(), worker()]);
+  const dates = Object.keys(nights).sort();
+  try { await db.doc('meta/status').set({ lastSync: new Date().toISOString(), nights: dates.length, oldest: dates[0] || null, newest: dates[dates.length - 1] || null }); } catch (e) { console.warn(e); }
+}
+async function sync(opts = {}) {
+  if (syncing) return;
+  syncing = true; setChip('busy', 'Syncing…'); $('#syncBtn').disabled = true; setMsg('');
+  try {
+    const dates = Object.keys(nights).sort();
+    const today = todayStr();
+    let start;
+    if (opts.earlier) start = addDays(dates[0] || today, -365);
+    else if (dates.length) start = addDays(dates[dates.length - 1], -3);
+    else start = addDays(today, -365);
+    const end = opts.earlier ? addDays(dates[0] || today, -1) : today;
+    const logs = await fetchRange(start, end);
+    const fresh = summarize(logs);
+    const changed = {};
+    for (const [d, n] of Object.entries(fresh)) if (nightChanged(nights[d], n)) { nights[d] = n; changed[d] = n; }
+    store.set(LS.sync, new Date().toISOString());
+    await persist(changed);
+    setChip('on', 'Connected');
+    render();
+    const n = Object.keys(changed).length;
+    $('#syncText').textContent = `Synced just now · ${n ? n + ' night' + (n === 1 ? '' : 's') + ' updated' : 'no changes'}`;
+  } catch (e) {
+    console.error(e);
+    setChip(tokens() ? 'on' : 'off', tokens() ? 'Connected' : 'Not connected');
+    setMsg('Sync failed. ' + e.message, 'err'); $('#connect').hidden = false;
+  } finally { syncing = false; $('#syncBtn').disabled = !tokens(); }
+}
+
+// ---------- db ----------
+async function initDb() {
+  db = await window.claude?.use?.('db') ?? null;
+  if (!db) return;
+  try {
+    const snap = await db.collection('nights').limit(1000).get();
+    let added = 0;
+    snap.docs.forEach((d) => { const n = d.data(); if (n && n.date && !nights[n.date]) { nights[n.date] = n; added++; } });
+    if (added) { store.set(LS.nights, nights); render(); }
+    // push anything the local cache has that the db lacks (e.g. synced while db was unavailable)
+    const have = new Set(snap.docs.map((d) => d.id));
+    const missing = Object.fromEntries(Object.entries(nights).filter(([k]) => !have.has(k)));
+    if (Object.keys(missing).length) await persist(missing);
+  } catch (e) { console.warn('db load failed', e); }
+}
+
+// ---------- charts (SVG) ----------
+const tip = $('#tip');
+function showTip(ev, html) { tip.innerHTML = html; tip.hidden = false; moveTip(ev); }
+function moveTip(ev) { const x = Math.min(ev.clientX + 12, window.innerWidth - tip.offsetWidth - 8); const y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + 'px'; tip.style.top = (y < 8 ? ev.clientY + 16 : y) + 'px'; }
+function hideTip() { tip.hidden = true; }
+function bindTips(svg) {
+  svg.querySelectorAll('[data-tip]').forEach((el) => {
+    el.addEventListener('mouseenter', (e) => showTip(e, el.dataset.tip));
+    el.addEventListener('mousemove', moveTip);
+    el.addEventListener('mouseleave', hideTip);
+    el.addEventListener('touchstart', (e) => showTip(e.touches[0], el.dataset.tip), { passive: true });
+  });
+}
+function svgEl(w, h) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', `0 0 ${w} ${h}`); s.setAttribute('class', 'chart'); s.setAttribute('role', 'img'); return s; }
+function niceMax(v, step) { return Math.max(step, Math.ceil(v / step) * step); }
+function xTicks(n) { if (n <= 8) return 1; if (n <= 16) return 2; if (n <= 35) return 5; if (n <= 100) return 14; return 30; }
+
+function chartAsleep(rows) {
+  const W = 1000, H = 260, L = 36, R = 12, T = 12, B = 28, pw = W - L - R, ph = H - T - B;
+  const maxH = niceMax(Math.max(...rows.map((r) => r.asleepMin / 60), 8), 2);
+  const y = (h) => T + ph - (h / maxH) * ph;
+  const slot = pw / rows.length, bw = Math.min(24, Math.max(1, slot - 2));
+  let g = '';
+  for (let v = 0; v <= maxH; v += 2) g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}h</text>`;
+  let bars = '', hits = '', labels = '';
+  const every = xTicks(rows.length);
+  rows.forEach((r, i) => {
+    const x = L + i * slot + (slot - bw) / 2, h = r.asleepMin / 60, top = y(h), hh = y(0) - top;
+    const rad = Math.min(4, bw / 2, hh);
+    bars += `<path fill="var(--deep)" d="M${x},${y(0)} v${-(hh - rad)} a${rad},${rad} 0 0 1 ${rad},${-rad} h${bw - 2 * rad} a${rad},${rad} 0 0 1 ${rad},${rad} v${hh - rad} z"/>`;
+    hits += `<rect class="hit" x="${L + i * slot}" y="${T}" width="${slot}" height="${ph}" data-tip="<b>${esc(fmtDate(r.date))}</b><br>${hm(r.asleepMin)} asleep · ${hm(r.inBedMin)} in bed<br>${esc(clock(r.bedMin + 1080))} → ${esc(clock(r.wakeMin + 1080))}"/>`;
+    if (i % every === 0 || (rows.length <= 8)) labels += `<text x="${L + i * slot + slot / 2}" y="${H - 8}" text-anchor="middle">${esc(rows.length <= 8 ? fmtDate(r.date).split(',')[0] : shortDate(r.date))}</text>`;
+  });
+  // 7-night rolling mean
+  let path = '';
+  rows.forEach((r, i) => { if (i < 6 && rows.length > 10) return; const win = rows.slice(Math.max(0, i - 6), i + 1); const m = mean(win.map((w) => w.asleepMin / 60)); path += `${path ? 'L' : 'M'}${(L + i * slot + slot / 2).toFixed(1)},${y(m).toFixed(1)}`; });
+  const svg = svgEl(W, H);
+  svg.innerHTML = g + bars + `<line class="base" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>` + (rows.length > 1 ? `<path d="${path}" fill="none" stroke="var(--fg)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : '') + labels + hits;
+  const host = $('#chartAsleep'); host.replaceChildren(svg); bindTips(svg);
+}
+
+function chartWindow(rows) {
+  const W = 1000, H = 300, L = 54, R = 12, T = 12, B = 28, pw = W - L - R, ph = H - T - B;
+  // y axis: minutes since 18:00, from 18:00 (0) to 12:00 next day (1080)
+  const lo = Math.min(120, ...rows.map((r) => r.bedMin)), hi = Math.max(900, ...rows.map((r) => r.wakeMin));
+  const y0 = Math.floor(lo / 60) * 60, y1 = Math.ceil(hi / 60) * 60;
+  const y = (m) => T + ((m - y0) / (y1 - y0)) * ph;
+  const slot = pw / rows.length, bw = Math.min(14, Math.max(1.5, slot - 2));
+  let g = '';
+  for (let m = y0; m <= y1; m += 120) g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(m)}" y2="${y(m)}"/><text x="${L - 8}" y="${y(m) + 4}" text-anchor="end">${esc(clock(m + 1080).replace(':00', ''))}</text>`;
+  let bands = '', labels = '', hits = '';
+  const every = xTicks(rows.length);
+  const bedAvg = mean(rows.map((r) => r.bedMin)), wakeAvg = mean(rows.map((r) => r.wakeMin));
+  rows.forEach((r, i) => {
+    const x = L + i * slot + (slot - bw) / 2;
+    const yt = y(r.bedMin), yb = y(r.wakeMin);
+    bands += `<rect x="${x}" y="${yt}" width="${bw}" height="${Math.max(2, yb - yt)}" rx="${Math.min(4, bw / 2)}" fill="var(--rem)" fill-opacity="0.85"/>`;
+    hits += `<rect class="hit" x="${L + i * slot}" y="${T}" width="${slot}" height="${ph}" data-tip="<b>${esc(fmtDate(r.date))}</b><br>Bed ${esc(clock(r.bedMin + 1080))} · Up ${esc(clock(r.wakeMin + 1080))}<br>${hm(r.inBedMin)} in bed"/>`;
+    if (i % every === 0 || rows.length <= 8) labels += `<text x="${L + i * slot + slot / 2}" y="${H - 8}" text-anchor="middle">${esc(rows.length <= 8 ? fmtDate(r.date).split(',')[0] : shortDate(r.date))}</text>`;
+  });
+  const avgLines = rows.length > 2 ? `<line x1="${L}" x2="${W - R}" y1="${y(bedAvg)}" y2="${y(bedAvg)}" stroke="var(--fg)" stroke-width="1.5" stroke-opacity=".6"/><line x1="${L}" x2="${W - R}" y1="${y(wakeAvg)}" y2="${y(wakeAvg)}" stroke="var(--fg)" stroke-width="1.5" stroke-opacity=".6"/><text x="${W - R}" y="${y(bedAvg) - 4}" text-anchor="end">avg bed ${esc(clock(bedAvg + 1080))}</text><text x="${W - R}" y="${y(wakeAvg) + 13}" text-anchor="end">avg up ${esc(clock(wakeAvg + 1080))}</text>` : '';
+  const svg = svgEl(W, H);
+  svg.innerHTML = g + bands + avgLines + labels + hits;
+  const host = $('#chartWindow'); host.replaceChildren(svg); bindTips(svg);
+}
+
+function segBar(rows) {
+  const st = rows.filter((r) => r.type === 'stages');
+  const host = $('#segBar');
+  if (!st.length) { host.replaceChildren(); $('#stagesSub').textContent = 'No stage data in this range (short or classic-mode nights only)'; return; }
+  const tot = { deep: mean(st.map((r) => r.deepMin)), light: mean(st.map((r) => r.lightMin)), rem: mean(st.map((r) => r.remMin)), wake: mean(st.map((r) => r.wakeStageMin)) };
+  const sum = tot.deep + tot.light + tot.rem + tot.wake;
+  $('#stagesSub').textContent = `Average night, ${st.length} night${st.length === 1 ? '' : 's'} with stage data`;
+  host.innerHTML = ['deep', 'light', 'rem', 'wake'].map((k) => { const pct = tot[k] / sum * 100; return `<div class="${k}" style="flex:${pct} 0 0;background:var(--${k})" title="${k}: ${hm(tot[k])}">${pct > 9 ? Math.round(pct) + '%' : ''}</div>`; }).join('');
+}
+
+function chartStages(rows) {
+  const st = rows.filter((r) => r.type === 'stages');
+  const host = $('#chartStages');
+  if (!st.length) { host.replaceChildren(); return; }
+  // per-night when <= 90 nights, else weekly averages
+  let items;
+  if (st.length <= 90) items = st.map((r) => ({ label: fmtDate(r.date), short: shortDate(r.date), deep: r.deepMin, light: r.lightMin, rem: r.remMin, wake: r.wakeStageMin }));
+  else {
+    const weeks = {};
+    st.forEach((r) => { const d = new Date(r.date + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const k = isoDate(d); (weeks[k] ||= []).push(r); });
+    items = Object.keys(weeks).sort().map((k) => { const a = weeks[k]; return { label: 'Week of ' + fmtDate(k), short: shortDate(k), deep: mean(a.map((r) => r.deepMin)), light: mean(a.map((r) => r.lightMin)), rem: mean(a.map((r) => r.remMin)), wake: mean(a.map((r) => r.wakeStageMin)) }; });
+  }
+  const W = 1000, H = 220, L = 36, R = 12, T = 8, B = 28, pw = W - L - R, ph = H - T - B;
+  const maxH = niceMax(Math.max(...items.map((it) => (it.deep + it.light + it.rem + it.wake) / 60)), 2);
+  const y = (h) => T + ph - (h / maxH) * ph;
+  const slot = pw / items.length, bw = Math.min(24, Math.max(1, slot - 2));
+  let g = '';
+  for (let v = 0; v <= maxH; v += 2) g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}h</text>`;
+  let bars = '', hits = '', labels = '';
+  const every = xTicks(items.length);
+  items.forEach((it, i) => {
+    const x = L + i * slot + (slot - bw) / 2;
+    let acc = 0;
+    for (const k of ['deep', 'light', 'rem', 'wake']) {
+      const h0 = y(acc / 60), h1 = y((acc + it[k]) / 60), hh = h0 - h1;
+      if (hh > 0) bars += `<rect x="${x}" y="${h1 + (acc ? 1 : 0)}" width="${bw}" height="${Math.max(0, hh - (acc ? 1 : 0))}" fill="var(--${k})"/>`;
+      acc += it[k];
+    }
+    hits += `<rect class="hit" x="${L + i * slot}" y="${T}" width="${slot}" height="${ph}" data-tip="<b>${esc(it.label)}</b><br>Deep ${hm(it.deep)} · Light ${hm(it.light)}<br>REM ${hm(it.rem)} · Awake ${hm(it.wake)}"/>`;
+    if (i % every === 0 || items.length <= 8) labels += `<text x="${L + i * slot + slot / 2}" y="${H - 8}" text-anchor="middle">${esc(items.length <= 8 && st.length <= 90 ? it.label.split(',')[0] : it.short)}</text>`;
+  });
+  const svg = svgEl(W, H);
+  svg.innerHTML = g + bars + `<line class="base" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>` + labels + hits;
+  host.replaceChildren(svg); bindTips(svg);
+}
+
+function chartWeekday(rows) {
+  const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const buckets = names.map(() => []);
+  rows.forEach((r) => { const d = new Date(r.date + 'T12:00:00'); buckets[(d.getDay() + 6) % 7].push(r.asleepMin / 60); });
+  const W = 1000, H = 220, L = 36, R = 12, T = 12, B = 28, pw = W - L - R, ph = H - T - B;
+  const vals = buckets.map(mean);
+  const maxH = niceMax(Math.max(...vals.filter((v) => !isNaN(v)), 8), 2);
+  const y = (h) => T + ph - (h / maxH) * ph;
+  const slot = pw / 7, bw = Math.min(24, slot - 2) * 2.2;
+  let g = '';
+  for (let v = 0; v <= maxH; v += 2) g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}h</text>`;
+  const overall = mean(rows.map((r) => r.asleepMin / 60));
+  let bars = '', labels = '';
+  vals.forEach((v, i) => {
+    const x = L + i * slot + (slot - bw) / 2;
+    if (!isNaN(v)) { const top = y(v), hh = y(0) - top, rad = Math.min(4, hh); bars += `<path fill="var(--deep)" d="M${x},${y(0)} v${-(hh - rad)} a${rad},${rad} 0 0 1 ${rad},${-rad} h${bw - 2 * rad} a${rad},${rad} 0 0 1 ${rad},${rad} v${hh - rad} z"/><text x="${x + bw / 2}" y="${top - 6}" text-anchor="middle" style="fill:var(--fg)">${v.toFixed(1)}</text>`; }
+    bars += `<rect class="hit" x="${L + i * slot}" y="${T}" width="${slot}" height="${ph}" data-tip="<b>${names[i]}</b><br>${isNaN(v) ? 'No nights' : hm(v * 60) + ' average · ' + buckets[i].length + ' night' + (buckets[i].length === 1 ? '' : 's')}"/>`;
+    labels += `<text x="${L + i * slot + slot / 2}" y="${H - 8}" text-anchor="middle">${names[i]}</text>`;
+  });
+  const svg = svgEl(W, H);
+  svg.innerHTML = g + bars + `<line class="base" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>` + (rows.length ? `<line x1="${L}" x2="${W - R}" y1="${y(overall)}" y2="${y(overall)}" stroke="var(--fg)" stroke-width="1.5" stroke-opacity=".5"/>` : '') + labels;
+  const host = $('#chartWeekday'); host.replaceChildren(svg); bindTips(svg);
+}
+
+function chartEff(rows) {
+  const W = 1000, H = 220, L = 40, R = 12, T = 12, B = 28, pw = W - L - R, ph = H - T - B;
+  const lo = Math.min(80, Math.floor(Math.min(...rows.map((r) => r.efficiency)) / 5) * 5);
+  const y = (v) => T + ph - ((v - lo) / (100 - lo)) * ph;
+  const x = (i) => L + (rows.length === 1 ? pw / 2 : (i / (rows.length - 1)) * pw);
+  let g = '';
+  for (let v = lo; v <= 100; v += 5) g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}%</text>`;
+  const path = rows.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(r.efficiency).toFixed(1)}`).join('');
+  const area = rows.length > 1 ? `<path d="${path}L${x(rows.length - 1)},${y(lo)}L${x(0)},${y(lo)}Z" fill="var(--deep)" fill-opacity=".1"/>` : '';
+  let dots = '', hits = '', labels = '';
+  const every = xTicks(rows.length);
+  rows.forEach((r, i) => {
+    if (rows.length <= 35 || i === rows.length - 1) dots += `<circle cx="${x(i)}" cy="${y(r.efficiency)}" r="4" fill="var(--deep)" stroke="var(--surface)" stroke-width="2"/>`;
+    const w = rows.length > 1 ? pw / (rows.length - 1) : pw;
+    hits += `<rect class="hit" x="${x(i) - w / 2}" y="${T}" width="${w}" height="${ph}" data-tip="<b>${esc(fmtDate(r.date))}</b><br>${r.efficiency}% efficient<br>${hm(r.awakeMin)} awake after falling asleep"/>`;
+    if (i % every === 0 || rows.length <= 8) labels += `<text x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === rows.length - 1 ? 'end' : 'middle'}">${esc(rows.length <= 8 ? fmtDate(r.date).split(',')[0] : shortDate(r.date))}</text>`;
+  });
+  const last = rows[rows.length - 1];
+  const endLabel = `<text x="${x(rows.length - 1) - 8}" y="${y(last.efficiency) - 8}" text-anchor="end" style="fill:var(--fg)">${last.efficiency}%</text>`;
+  const svg = svgEl(W, H);
+  svg.innerHTML = g + area + `<path d="${path}" fill="none" stroke="var(--deep)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` + dots + endLabel + labels + hits;
+  const host = $('#chartEff'); host.replaceChildren(svg); bindTips(svg);
+}
+
+// ---------- tiles & table ----------
+function tiles(rows, prev) {
+  const avg = (k) => mean(rows.map((r) => r[k]));
+  const pavg = (k) => prev.length ? mean(prev.map((r) => r[k])) : NaN;
+  const delta = (cur, p, fmt, upGood = true) => { if (isNaN(p) || isNaN(cur)) return ''; const d = cur - p; if (Math.abs(d) < 0.05) return '<div class="delta">same as the period before</div>'; const good = upGood ? d > 0 : d < 0; return `<div class="delta ${good ? 'up' : 'down'}">${d > 0 ? '+' : '−'}${fmt(Math.abs(d))} vs period before</div>`; };
+  const st = rows.filter((r) => r.type === 'stages');
+  const bedSd = sd(rows.map((r) => r.bedMin));
+  const items = [
+    { hero: true, label: 'Average time asleep', value: hrs(avg('asleepMin')), unit: 'h', delta: delta(avg('asleepMin'), pavg('asleepMin'), (d) => hm(d)) },
+    { label: 'Average bedtime', value: clock(avg('bedMin') + 1080), delta: isNaN(bedSd) ? '' : `<div class="delta">±${Math.round(bedSd)} min night to night</div>` },
+    { label: 'Average wake time', value: clock(avg('wakeMin') + 1080), delta: isNaN(pavg('wakeMin')) ? '' : delta(avg('wakeMin'), pavg('wakeMin'), (d) => Math.round(d) + ' min', false).replace('vs period before', 'vs before') },
+    { label: 'Efficiency', value: Math.round(avg('efficiency')), unit: '%', delta: delta(avg('efficiency'), pavg('efficiency'), (d) => d.toFixed(1) + ' pts') },
+    { label: 'Deep sleep', value: st.length ? hm(mean(st.map((r) => r.deepMin))) : '—', delta: st.length ? delta(mean(st.map((r) => r.deepMin)), prev.filter((r) => r.type === 'stages').length ? mean(prev.filter((r) => r.type === 'stages').map((r) => r.deepMin)) : NaN, (d) => Math.round(d) + ' min') : '' },
+    { label: 'REM sleep', value: st.length ? hm(mean(st.map((r) => r.remMin))) : '—', delta: st.length ? delta(mean(st.map((r) => r.remMin)), prev.filter((r) => r.type === 'stages').length ? mean(prev.filter((r) => r.type === 'stages').map((r) => r.remMin)) : NaN, (d) => Math.round(d) + ' min') : '' },
+    { label: 'Time awake in bed', value: hm(avg('awakeMin')), delta: delta(avg('awakeMin'), pavg('awakeMin'), (d) => Math.round(d) + ' min', false) },
+  ];
+  $('#tiles').innerHTML = items.map((t) => `<div class="tile${t.hero ? ' hero' : ''}"><div class="label">${t.label}</div><div class="value">${t.value}${t.unit ? `<span class="unit">${t.unit}</span>` : ''}</div>${t.delta}</div>`).join('');
+}
+function table(rows) {
+  const r = rows.slice().reverse();
+  $('#tableSub').textContent = `${r.length} night${r.length === 1 ? '' : 's'}, newest first`;
+  const head = '<thead><tr><th>Night of</th><th>Bed</th><th>Up</th><th>Asleep</th><th>In bed</th><th>Eff.</th><th>Deep</th><th>Light</th><th>REM</th><th>Awake</th><th>Stages</th><th>Naps</th></tr></thead>';
+  const body = r.map((n) => {
+    const stg = n.type === 'stages';
+    const tot = stg ? n.deepMin + n.lightMin + n.remMin + n.wakeStageMin : 0;
+    const bar = stg && tot ? `<span class="stagebar">${['deepMin', 'lightMin', 'remMin', 'wakeStageMin'].map((k, i) => `<i style="width:${(n[k] / tot * 100).toFixed(1)}%;background:var(--${['deep', 'light', 'rem', 'wake'][i]})"></i>`).join('')}</span>` : '<span class="note">classic</span>';
+    return `<tr><td>${esc(fmtDate(n.date))}</td><td>${esc(clock(n.bedMin + 1080))}</td><td>${esc(clock(n.wakeMin + 1080))}</td><td>${hm(n.asleepMin)}</td><td>${hm(n.inBedMin)}</td><td>${n.efficiency}%</td><td>${stg ? hm(n.deepMin) : '—'}</td><td>${stg ? hm(n.lightMin) : '—'}</td><td>${stg ? hm(n.remMin) : '—'}</td><td>${hm(n.awakeMin)}</td><td>${bar}</td><td>${n.napCount ? n.napCount + ' (' + hm(n.napMin) + ')' : '—'}</td></tr>`;
+  }).join('');
+  $('#nightsTable').innerHTML = head + '<tbody>' + body + '</tbody>';
+}
+
+// ---------- render ----------
+function selectRows() {
+  const all = Object.values(nights).sort((a, b) => a.date < b.date ? -1 : 1);
+  if (!range) return { rows: all, prev: [] };
+  const cutoff = addDays(todayStr(), -range), prevCut = addDays(todayStr(), -2 * range);
+  return { rows: all.filter((r) => r.date > cutoff), prev: all.filter((r) => r.date > prevCut && r.date <= cutoff) };
+}
+function render() {
+  const has = Object.keys(nights).length > 0;
+  $('#dash').hidden = !has;
+  $('#exportBtn').disabled = !has;
+  if (!has) return;
+  const { rows, prev } = selectRows();
+  const all = Object.keys(nights).sort();
+  $('#rangeNote').textContent = rows.length ? `${rows.length} night${rows.length === 1 ? '' : 's'} · ${fmtDate(rows[0].date)} to ${fmtDate(rows[rows.length - 1].date)} · ${all.length} nights saved since ${shortDate(all[0])}` : 'No nights in this range';
+  if (!rows.length) { ['#tiles', '#chartAsleep', '#chartWindow', '#chartStages', '#segBar', '#chartWeekday', '#chartEff'].forEach((s) => { $(s).innerHTML = '<div class="empty">No nights in this range yet</div>'; }); table([]); return; }
+  tiles(rows, prev); chartAsleep(rows); chartWindow(rows); segBar(rows); chartStages(rows); chartWeekday(rows); chartEff(rows); table(rows);
+  const last = store.get(LS.sync);
+  if (last && !syncing) $('#syncText').textContent = 'Last synced ' + new Date(last).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+// ---------- export ----------
+function csv() {
+  const cols = ['date', 'start', 'end', 'asleepMin', 'inBedMin', 'efficiency', 'awakeMin', 'toSleepMin', 'afterWakeMin', 'deepMin', 'lightMin', 'remMin', 'wakeStageMin', 'restlessMin', 'type', 'napCount', 'napMin'];
+  const rows = Object.values(nights).sort((a, b) => a.date < b.date ? -1 : 1);
+  return cols.join(',') + '\n' + rows.map((r) => cols.map((c) => r[c] == null ? '' : String(r[c]).includes(',') ? `"${r[c]}"` : r[c]).join(',')).join('\n') + '\n';
+}
+async function exportCsv() {
+  const data = csv();
+  if (downloads) { try { await downloads.save({ filename: `fitbit-sleep-${todayStr()}.csv`, data }); return; } catch (e) { if (e && e.code === 'declined') return; } }
+  try { await navigator.clipboard.writeText(data); $('#syncText').textContent = 'CSV copied to the clipboard'; } catch { setMsg('Could not save or copy the CSV in this view. Open the page in a browser to export.', 'err'); $('#connect').hidden = false; }
+}
+
+// ---------- wiring ----------
+function refreshConnUI() {
+  const t = tokens();
+  $('#clientId').value = store.get(LS.client, '');
+  $('#syncBtn').disabled = !t;
+  setChip(t ? 'on' : 'off', t ? 'Connected' : 'Not connected');
+  $('#connect').hidden = !!t && Object.keys(nights).length > 0;
+  buildAuthLink();
+}
+$('#redirectUri').textContent = REDIRECT_URI;
+$('#copyRedirect').addEventListener('click', async () => { try { await navigator.clipboard.writeText(REDIRECT_URI); $('#copyRedirect').textContent = 'Copied'; setTimeout(() => { $('#copyRedirect').textContent = 'Copy'; }, 1500); } catch { const r = document.createRange(); r.selectNodeContents($('#redirectUri')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } });
+$('#saveClient').addEventListener('click', () => { const v = $('#clientId').value.trim(); store.set(LS.client, v); store.del(LS.verifier); buildAuthLink(); setMsg(v ? 'Client ID saved. Now authorize with Fitbit.' : 'Client ID cleared.', v ? 'ok' : ''); });
+$('#clientId').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#saveClient').click(); });
+$('#authLink').addEventListener('click', (e) => { if ($('#authLink').getAttribute('aria-disabled') === 'true') { e.preventDefault(); setMsg('Save your Client ID first.', 'err'); } });
+$('#connectBtn').addEventListener('click', async () => {
+  const raw = $('#codeInput').value.trim();
+  if (!raw) return setMsg('Paste the address Fitbit redirected you to.', 'err');
+  let code = raw;
+  try { const u = new URL(raw); code = u.searchParams.get('code') || code; if (u.searchParams.get('error')) return setMsg('Fitbit returned an error: ' + u.searchParams.get('error_description') || u.searchParams.get('error'), 'err'); } catch {}
+  code = code.replace(/#.*$/, '');
+  if (!store.get(LS.client)) return setMsg('Save your Client ID first.', 'err');
+  $('#connectBtn').disabled = true; setMsg('Exchanging the code for tokens…');
+  try { await exchangeCode(code); $('#codeInput').value = ''; setMsg('Connected. Loading the past year of sleep…', 'ok'); refreshConnUI(); await sync(); if (tokens()) setMsg(''); }
+  catch (e) { setMsg('Could not connect. ' + e.message + ' Codes expire after about ten minutes, so if it has been a while, authorize again and paste the fresh address.', 'err'); }
+  finally { $('#connectBtn').disabled = false; }
+});
+$('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#connectBtn').click(); });
+$('#syncBtn').addEventListener('click', () => sync());
+$('#exportBtn').addEventListener('click', exportCsv);
+$('#settingsBtn').addEventListener('click', () => { $('#connect').hidden = !$('#connect').hidden; if (!$('#connect').hidden) $('#connect').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+$('#disconnectBtn').addEventListener('click', () => { store.del(LS.tokens); store.del(LS.verifier); setMsg('Fitbit tokens forgotten. Saved nights are kept.', 'ok'); refreshConnUI(); });
+$('#clearCacheBtn').addEventListener('click', () => { nights = {}; store.del(LS.nights); store.del(LS.sync); render(); setMsg('Local cache cleared. Sync again to reload from Fitbit.', 'ok'); refreshConnUI(); });
+$('#rangeSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; range = Number(b.dataset.range); store.set(LS.range, range); $('#rangeSeg').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); render(); });
+$('#rangeSeg').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.range) === range)));
+
+// ---------- boot ----------
+refreshConnUI();
+render();
+initDb();
+window.claude?.use?.('downloads').then((d) => { downloads = d; });
+// auto-sync on open if the last sync is older than 2 hours
+const lastSync = store.get(LS.sync);
+if (tokens() && (!lastSync || Date.now() - new Date(lastSync).getTime() > 2 * 3600e3)) sync();
+})();
+</script>
