@@ -156,35 +156,41 @@ th:first-child, td:first-child { text-align: left; }
   <section id="connect" class="card">
     <div style="display:grid;gap:14px">
       <div>
-        <h2>Connect your Fitbit</h2>
-        <p class="note" style="max-width:70ch;margin-top:4px">This page talks to Fitbit directly from your browser. Nothing goes through a server, and your Fitbit tokens stay in this browser only. Each night's summary is saved to this page's private database so it can be charted here and analyzed later.</p>
+        <h2>Connect your Fitbit through Google Health</h2>
+        <p class="note" style="max-width:70ch;margin-top:4px">Fitbit data now lives behind the Google Health API, so this page signs in with Google and reads your sleep sessions straight from your browser. Nothing goes through a server. Your Google tokens and client secret stay in this browser only. Each night's summary is saved to this page's private database so it can be charted here and analyzed later.</p>
       </div>
       <div id="connMsg" class="msg" hidden></div>
       <div class="steps">
         <div class="step"><div class="body">
-          <h3>Register a personal Fitbit app (once)</h3>
-          <p>Open <a href="https://dev.fitbit.com/apps/new" target="_blank" rel="noopener">dev.fitbit.com/apps/new</a> and sign in with your Fitbit or Google account. Fill in any name and description. Set <b>OAuth 2.0 Application Type</b> to <b>Personal</b>, <b>Default Access Type</b> to <b>Read Only</b>, and paste this page's address as the <b>Redirect URL</b>. Website, Organization and Privacy Policy fields can point at the same address.</p>
+          <h3>Create a Google Cloud project with the Google Health API (once)</h3>
+          <p>Open <a href="https://developers.google.com/health/setup" target="_blank" rel="noopener">developers.google.com/health/setup</a>, sign in with the Google account your Fitbit is linked to, and click <b>Enable the API and get an OAuth 2.0 Client ID</b>. Create a new project, choose <b>Web server</b> when asked where you are calling from, and paste this page's address as the <b>Authorized redirect URI</b>. Keep the Client ID and Client Secret it shows you.</p>
           <div class="copybox"><code id="redirectUri">loading…</code><button id="copyRedirect">Copy</button></div>
         </div></div>
         <div class="step"><div class="body">
-          <h3>Paste the OAuth 2.0 Client ID</h3>
-          <p>It's the short code shown on your new app's page (six characters, like <code>23ABCD</code>). The Client Secret is never needed.</p>
-          <div class="row"><input type="text" id="clientId" placeholder="Client ID" autocomplete="off" spellcheck="false"><button id="saveClient">Save</button></div>
+          <h3>Allow yourself and the sleep scope</h3>
+          <p>In the Google Cloud console, open <b>Google Auth Platform → Audience</b>: user type <b>External</b>, status <b>Testing</b>, and add your own Google email under <b>Test users</b>. Then open <b>Data Access → Add or remove scopes</b>, search for Google Health API and tick <code>…/auth/googlehealth.sleep.readonly</code>. Save both pages.</p>
         </div></div>
         <div class="step"><div class="body">
-          <h3>Authorize with Fitbit</h3>
-          <p>This opens Fitbit in a new tab. Allow access to sleep data. Fitbit then sends you back to this page's address with a code in the address bar.</p>
-          <div class="row"><a id="authLink" class="btn primary" href="#" target="_blank" rel="noopener" aria-disabled="true">Authorize with Fitbit</a></div>
+          <h3>Paste the OAuth client ID and secret</h3>
+          <p>From the project's Credentials page. The secret is needed because Google's web clients use it to refresh tokens; it is stored only in this browser.</p>
+          <div class="row"><input type="text" id="clientId" placeholder="Client ID (ends in .apps.googleusercontent.com)" autocomplete="off" spellcheck="false"></div>
+          <div class="row"><input type="text" id="clientSecret" placeholder="Client secret (GOCSPX-…)" autocomplete="off" spellcheck="false"><button id="saveClient">Save</button></div>
         </div></div>
         <div class="step"><div class="body">
-          <h3>Paste the address Fitbit sent you to</h3>
-          <p>Copy the full address from the new tab (it contains <code>?code=…</code>), paste it here and connect. The first sync loads the past year of nights.</p>
+          <h3>Authorize with Google</h3>
+          <p>This opens Google in a new tab. Pick the account your Fitbit is linked to and allow sleep access. You may see "Google hasn't verified this app": that is expected for a personal project, choose Continue. Google then sends you back to this page's address with a code in the address bar.</p>
+          <div class="row"><a id="authLink" class="btn primary" href="#" target="_blank" rel="noopener" aria-disabled="true">Authorize with Google</a></div>
+        </div></div>
+        <div class="step"><div class="body">
+          <h3>Paste the address Google sent you to</h3>
+          <p>Copy the full address from the new tab (it contains <code>code=…</code>), paste it here and connect. The first sync loads the past year of nights.</p>
           <div class="row"><input type="text" id="codeInput" placeholder="https://claude.ai/artifact/…?code=…" autocomplete="off" spellcheck="false"><button id="connectBtn" class="primary">Connect</button></div>
         </div></div>
       </div>
+      <p class="note" style="max-width:70ch">While the project stays in Testing, Google expires the connection after 7 days and you will be asked to authorize again. To stop that, publish the app (Audience → Publish app); it still works for you without verification.</p>
       <details><summary>Disconnect or reset</summary>
-        <div class="row" style="margin-top:8px"><button id="disconnectBtn">Forget Fitbit tokens</button><button id="clearCacheBtn">Clear local cache</button></div>
-        <p class="note" style="margin-top:8px">Forgetting tokens keeps the nights already saved. You can also revoke this app at any time from your Fitbit account's connected apps.</p>
+        <div class="row" style="margin-top:8px"><button id="disconnectBtn">Forget Google tokens</button><button id="clearCacheBtn">Clear local cache</button></div>
+        <p class="note" style="margin-top:8px">Forgetting tokens keeps the nights already saved. You can also revoke this app at any time under your Google account's third-party connections.</p>
       </details>
     </div>
   </section>
@@ -241,7 +247,7 @@ th:first-child, td:first-child { text-align: left; }
     </section>
   </section>
 
-  <p class="note">Fitbit does not expose its Sleep Score through the public API, so this page shows the underlying measures instead. Stage minutes come from Fitbit's own detection and are estimates.</p>
+  <p class="note">Google Health does not expose Fitbit's Sleep Score, so this page shows the underlying measures instead. Efficiency is minutes asleep divided by minutes in the sleep period. Stage minutes come from Fitbit's own detection and are estimates.</p>
 </div>
 <div id="tip" hidden></div>
 
@@ -250,11 +256,11 @@ th:first-child, td:first-child { text-align: left; }
 'use strict';
 // ---------- constants ----------
 const REDIRECT_URI = 'https://claude.ai/artifact/5JybuWWuFDPnRjhVJFwmhj';
-const AUTH_URL = 'https://www.fitbit.com/oauth2/authorize';
-const TOKEN_URL = 'https://api.fitbit.com/oauth2/token';
-const API = 'https://api.fitbit.com';
-const SCOPES = 'sleep profile';
-const LS = { client: 'sl.clientId', tokens: 'sl.tokens', verifier: 'sl.pkce', nights: 'sl.nights', sync: 'sl.lastSync', range: 'sl.range' };
+const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
+const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+const API = 'https://health.googleapis.com';
+const SCOPES = 'https://www.googleapis.com/auth/googlehealth.sleep.readonly';
+const LS = { client: 'sl.clientId', secret: 'sl.clientSecret', tokens: 'sl.tokens', verifier: 'sl.pkce', nights: 'sl.nights', sync: 'sl.lastSync', range: 'sl.range' };
 const $ = (s) => document.querySelector(s);
 
 // ---------- storage helpers ----------
@@ -306,7 +312,7 @@ async function buildAuthLink() {
   let verifier = store.get(LS.verifier);
   if (!verifier) { verifier = randomString(96); store.set(LS.verifier, verifier); }
   const challenge = await sha256b64url(verifier);
-  const q = new URLSearchParams({ client_id: client, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', scope: SCOPES, redirect_uri: REDIRECT_URI, prompt: 'login consent' });
+  const q = new URLSearchParams({ client_id: client, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', scope: SCOPES, redirect_uri: REDIRECT_URI, access_type: 'offline', prompt: 'consent', include_granted_scopes: 'false' });
   a.href = `${AUTH_URL}?${q}`;
   a.removeAttribute('aria-disabled');
 }
@@ -314,18 +320,23 @@ async function buildAuthLink() {
 // ---------- tokens ----------
 function tokens() { return store.get(LS.tokens); }
 async function tokenRequest(params) {
-  const client = store.get(LS.client, '');
-  const body = new URLSearchParams({ client_id: client, ...params });
+  const client = store.get(LS.client, ''), secret = store.get(LS.secret, '');
+  const body = new URLSearchParams({ client_id: client, client_secret: secret, ...params });
   const r = await fetch(TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = j.errors && j.errors[0]; throw new Error(e ? `${e.errorType}: ${e.message}` : `Fitbit token request failed (${r.status})`); }
-  const t = { access_token: j.access_token, refresh_token: j.refresh_token, user_id: j.user_id, expires_at: Date.now() + (j.expires_in - 60) * 1000, scope: j.scope };
+  if (!r.ok) {
+    if (j.error === 'invalid_grant' && params.grant_type === 'refresh_token') { store.del(LS.tokens); throw new Error('Google no longer accepts the saved connection (refresh tokens expire after 7 days while the project is in Testing). Authorize with Google again.'); }
+    throw new Error(j.error_description || j.error || `Google token request failed (${r.status})`);
+  }
+  const prev = tokens() || {};
+  const t = { access_token: j.access_token, refresh_token: j.refresh_token || prev.refresh_token, expires_at: Date.now() + ((j.expires_in || 3600) - 60) * 1000, scope: j.scope };
+  if (!t.refresh_token) throw new Error('Google did not return a refresh token. Authorize again; the page asks for offline access with a fresh consent screen.');
   store.set(LS.tokens, t);
   return t;
 }
 async function exchangeCode(code) {
   const verifier = store.get(LS.verifier);
-  if (!verifier) throw new Error('The authorization link was not generated in this browser. Click "Authorize with Fitbit" again, then paste the new address.');
+  if (!verifier) throw new Error('The authorization link was not generated in this browser. Click "Authorize with Google" again, then paste the new address.');
   const t = await tokenRequest({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: REDIRECT_URI });
   store.del(LS.verifier);
   return t;
@@ -340,53 +351,83 @@ async function api(path) {
   const tok = await accessToken();
   let r = await fetch(API + path, { headers: { Authorization: 'Bearer ' + tok } });
   if (r.status === 401) { const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: tokens().refresh_token }); r = await fetch(API + path, { headers: { Authorization: 'Bearer ' + t.access_token } }); }
-  if (r.status === 429) throw new Error('Fitbit rate limit reached (150 requests per hour). Try again in a while.');
-  if (!r.ok) throw new Error(`Fitbit API error ${r.status} on ${path}`);
+  if (r.status === 429) throw new Error('Google Health API quota reached. Try again in a while.');
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    const reasons = ((j.error && j.error.details) || []).flatMap((d) => (d.metadata && d.metadata.detailedReasons) || (d.reason ? [d.reason] : []));
+    if (reasons.includes('ACCOUNT_NOT_LINKED') || (j.error && /ACCOUNT_NOT_LINKED/.test(j.error.message || ''))) throw new Error('This Google account is not linked to Google Health. Open the Google Health (Fitbit) app, sign in with this account and finish moving your Fitbit account over, then try again.');
+    if (r.status === 403) throw new Error('Google refused the request (403). Check that the googlehealth.sleep.readonly scope is added under Data Access and that your email is a test user, then authorize again.');
+    throw new Error((j.error && j.error.message) || `Google Health API error ${r.status} on ${path}`);
+  }
   return r.json();
 }
 
 // ---------- sleep data ----------
-function summarize(logs) {
-  // group Fitbit sleep logs by dateOfSleep into one night record
+// Google Health civil time -> local wall-clock ISO string and Date
+const civilStr = (c) => { const d = c.date || {}, t = c.time || {}; return `${d.year}-${pad(d.month)}-${pad(d.day)}T${pad(t.hours || 0)}:${pad(t.minutes || 0)}:${pad(t.seconds || 0)}`; };
+const num = (v) => Number(v || 0);
+function normalizeSession(dp) {
+  const s = dp.sleep || {}, iv = s.interval || {}, sum = s.summary || {}, meta = s.metadata || {};
+  const stageMin = {};
+  for (const st of sum.stagesSummary || []) stageMin[st.type] = num(st.minutes);
+  const startStr = iv.civilStartTime ? civilStr(iv.civilStartTime) : (iv.startTime || '').replace(/Z$/, '');
+  const endStr = iv.civilEndTime ? civilStr(iv.civilEndTime) : (iv.endTime || '').replace(/Z$/, '');
+  return {
+    id: dp.name || `${iv.startTime}`,
+    date: endStr.slice(0, 10),                 // night is filed under the morning it ended, as Fitbit did
+    start: startStr, end: endStr,
+    type: s.type === 'STAGES' ? 'stages' : 'classic',
+    main: !!meta.mainSleep, nap: !!meta.nap,
+    asleepMin: num(sum.minutesAsleep), inBedMin: num(sum.minutesInSleepPeriod), awakeMin: num(sum.minutesAwake),
+    toSleepMin: num(sum.minutesToFallAsleep), afterWakeMin: num(sum.minutesAfterWakeUp),
+    stageMin,
+  };
+}
+function summarize(dataPoints) {
+  // group sleep sessions by the civil date they ended on, one night record per date
+  const sessions = dataPoints.map(normalizeSession).filter((x) => x.date && x.inBedMin > 0);
   const byDate = {};
-  for (const l of logs) (byDate[l.dateOfSleep] ||= []).push(l);
+  for (const l of sessions) (byDate[l.date] ||= []).push(l);
   const out = {};
   for (const [date, arr] of Object.entries(byDate)) {
-    const main = arr.find((l) => l.isMainSleep) || arr.slice().sort((a, b) => b.duration - a.duration)[0];
+    const main = arr.find((l) => l.main) || arr.slice().sort((a, b) => b.inBedMin - a.inBedMin)[0];
     const naps = arr.filter((l) => l !== main);
-    const sum = (main.levels && main.levels.summary) || {};
     const stages = main.type === 'stages';
-    const start = parseLocal(main.startTime), end = parseLocal(main.endTime);
+    const sm = main.stageMin;
+    const start = parseLocal(main.start), end = parseLocal(main.end);
     out[date] = {
       date,
-      start: main.startTime, end: main.endTime,
+      start: main.start, end: main.end,
       bedMin: sinceSix(start), wakeMin: sinceSix(end),
-      asleepMin: main.minutesAsleep, inBedMin: main.timeInBed, awakeMin: main.minutesAwake,
-      toSleepMin: main.minutesToFallAsleep || 0, afterWakeMin: main.minutesAfterWakeup || 0,
-      efficiency: main.efficiency,
+      asleepMin: main.asleepMin, inBedMin: main.inBedMin, awakeMin: main.awakeMin,
+      toSleepMin: main.toSleepMin, afterWakeMin: main.afterWakeMin,
+      efficiency: main.inBedMin ? Math.round(main.asleepMin / main.inBedMin * 100) : 0,
       type: main.type,
-      deepMin: stages ? (sum.deep?.minutes ?? 0) : null,
-      lightMin: stages ? (sum.light?.minutes ?? 0) : null,
-      remMin: stages ? (sum.rem?.minutes ?? 0) : null,
-      wakeStageMin: stages ? (sum.wake?.minutes ?? 0) : (sum.awake?.minutes ?? null),
-      restlessMin: stages ? null : (sum.restless?.minutes ?? null),
-      napCount: naps.length, napMin: naps.reduce((s, n) => s + n.minutesAsleep, 0),
-      logIds: arr.map((l) => l.logId),
+      deepMin: stages ? (sm.DEEP || 0) : null,
+      lightMin: stages ? (sm.LIGHT || 0) : null,
+      remMin: stages ? (sm.REM || 0) : null,
+      wakeStageMin: stages ? (sm.AWAKE || 0) : (sm.AWAKE ?? null),
+      restlessMin: stages ? null : (sm.RESTLESS ?? null),
+      napCount: naps.length, napMin: naps.reduce((s, n) => s + n.asleepMin, 0),
+      logIds: arr.map((l) => l.id),
       syncedAt: new Date().toISOString(),
     };
   }
   return out;
 }
 async function fetchRange(start, end) {
-  // Fitbit allows at most 100 days per request
-  let logs = [], s = start;
-  while (s <= end) {
-    const e = addDays(s, 99) < end ? addDays(s, 99) : end;
-    const j = await api(`/1.2/user/-/sleep/date/${s}/${e}.json`);
-    logs = logs.concat(j.sleep || []);
-    s = addDays(e, 1);
+  // sessions whose civil end time falls in [start, end]; the API pages 25 sleep sessions at a time
+  const filter = `sleep.interval.civil_end_time >= "${start}" AND sleep.interval.civil_end_time < "${addDays(end, 1)}"`;
+  let points = [], token = '';
+  for (let page = 0; page < 60; page++) {
+    const q = new URLSearchParams({ pageSize: '25', filter });
+    if (token) q.set('pageToken', token);
+    const j = await api(`/v4/users/me/dataTypes/sleep/dataPoints?${q}`);
+    points = points.concat(j.dataPoints || []);
+    token = j.nextPageToken || '';
+    if (!token) break;
   }
-  return logs;
+  return points;
 }
 function nightChanged(a, b) {
   if (!a) return true;
@@ -674,6 +715,7 @@ async function exportCsv() {
 function refreshConnUI() {
   const t = tokens();
   $('#clientId').value = store.get(LS.client, '');
+  $('#clientSecret').value = store.get(LS.secret, '');
   $('#syncBtn').disabled = !t;
   setChip(t ? 'on' : 'off', t ? 'Connected' : 'Not connected');
   $('#connect').hidden = !!t && Object.keys(nights).length > 0;
@@ -681,26 +723,32 @@ function refreshConnUI() {
 }
 $('#redirectUri').textContent = REDIRECT_URI;
 $('#copyRedirect').addEventListener('click', async () => { try { await navigator.clipboard.writeText(REDIRECT_URI); $('#copyRedirect').textContent = 'Copied'; setTimeout(() => { $('#copyRedirect').textContent = 'Copy'; }, 1500); } catch { const r = document.createRange(); r.selectNodeContents($('#redirectUri')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } });
-$('#saveClient').addEventListener('click', () => { const v = $('#clientId').value.trim(); store.set(LS.client, v); store.del(LS.verifier); buildAuthLink(); setMsg(v ? 'Client ID saved. Now authorize with Fitbit.' : 'Client ID cleared.', v ? 'ok' : ''); });
+$('#saveClient').addEventListener('click', () => { const v = $('#clientId').value.trim(), s = $('#clientSecret').value.trim(); store.set(LS.client, v); store.set(LS.secret, s); store.del(LS.verifier); buildAuthLink(); setMsg(v && s ? 'Client ID and secret saved. Now authorize with Google.' : v ? 'Client ID saved. The client secret is still missing.' : 'Client ID cleared.', v && s ? 'ok' : ''); });
 $('#clientId').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#saveClient').click(); });
+$('#clientSecret').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#saveClient').click(); });
 $('#authLink').addEventListener('click', (e) => { if ($('#authLink').getAttribute('aria-disabled') === 'true') { e.preventDefault(); setMsg('Save your Client ID first.', 'err'); } });
 $('#connectBtn').addEventListener('click', async () => {
   const raw = $('#codeInput').value.trim();
-  if (!raw) return setMsg('Paste the address Fitbit redirected you to.', 'err');
+  if (!raw) return setMsg('Paste the address Google redirected you to.', 'err');
   let code = raw;
-  try { const u = new URL(raw); code = u.searchParams.get('code') || code; if (u.searchParams.get('error')) return setMsg('Fitbit returned an error: ' + u.searchParams.get('error_description') || u.searchParams.get('error'), 'err'); } catch {}
-  code = code.replace(/#.*$/, '');
-  if (!store.get(LS.client)) return setMsg('Save your Client ID first.', 'err');
+  try { const u = new URL(raw); code = u.searchParams.get('code') || code; if (u.searchParams.get('error')) return setMsg('Google returned an error: ' + (u.searchParams.get('error_description') || u.searchParams.get('error')), 'err'); } catch {}
+  code = decodeURIComponent(code.replace(/#.*$/, ''));
+  if (!store.get(LS.client) || !store.get(LS.secret)) return setMsg('Save your Client ID and client secret first.', 'err');
   $('#connectBtn').disabled = true; setMsg('Exchanging the code for tokens…');
-  try { await exchangeCode(code); $('#codeInput').value = ''; setMsg('Connected. Loading the past year of sleep…', 'ok'); refreshConnUI(); await sync(); if (tokens()) setMsg(''); }
-  catch (e) { setMsg('Could not connect. ' + e.message + ' Codes expire after about ten minutes, so if it has been a while, authorize again and paste the fresh address.', 'err'); }
+  try {
+    await exchangeCode(code); $('#codeInput').value = '';
+    setMsg('Connected. Checking that this account is linked to Google Health…');
+    await api('/v4/users/me/identity');
+    setMsg('Connected. Loading the past year of sleep…', 'ok'); refreshConnUI(); await sync(); if (tokens()) setMsg('');
+  }
+  catch (e) { setMsg('Could not connect. ' + e.message + ' Authorization codes can be used once and expire quickly, so if it has been a while, authorize again and paste the fresh address.', 'err'); }
   finally { $('#connectBtn').disabled = false; }
 });
 $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#connectBtn').click(); });
 $('#syncBtn').addEventListener('click', () => sync());
 $('#exportBtn').addEventListener('click', exportCsv);
 $('#settingsBtn').addEventListener('click', () => { $('#connect').hidden = !$('#connect').hidden; if (!$('#connect').hidden) $('#connect').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-$('#disconnectBtn').addEventListener('click', () => { store.del(LS.tokens); store.del(LS.verifier); setMsg('Fitbit tokens forgotten. Saved nights are kept.', 'ok'); refreshConnUI(); });
+$('#disconnectBtn').addEventListener('click', () => { store.del(LS.tokens); store.del(LS.verifier); setMsg('Google tokens forgotten. Saved nights are kept.', 'ok'); refreshConnUI(); });
 $('#clearCacheBtn').addEventListener('click', () => { nights = {}; store.del(LS.nights); store.del(LS.sync); render(); setMsg('Local cache cleared. Sync again to reload from Fitbit.', 'ok'); refreshConnUI(); });
 $('#rangeSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; range = Number(b.dataset.range); store.set(LS.range, range); $('#rangeSeg').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); render(); });
 $('#rangeSeg').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.range) === range)));
